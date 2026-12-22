@@ -36,7 +36,7 @@ Add FluxHTTP to the dependencies in `Package.swift`:
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/panychyk/FluxHTTP", from: "3.0.0")
+    .package(url: "https://github.com/panychyk/FluxHTTP", from: "4.0.0")
 ]
 ```
 
@@ -52,7 +52,7 @@ Then add the product to your target:
 ```
 
 In Xcode, choose **File → Add Package Dependencies…** and enter
-`https://github.com/panychyk/FluxHTTP`, then select version `3.0.0` or later.
+`https://github.com/panychyk/FluxHTTP`, then select version `4.0.0` or later.
 
 ## Quick start
 
@@ -234,24 +234,18 @@ path wins over both. Raw `URLRequest` values are never rewritten.
 
 Policies specific to an application should live in its own target. Conform to
 `HTTPClientDecorator`, implement `send(_:)`, and forward the request through
-`wrapped`:
+`wrapped`. This example logs the HTTP method and response status without
+printing URLs, headers, or bodies.
 
 ```swift
-final class APIKeyDecorator: HTTPClientDecorator {
+struct LoggingDecorator: HTTPClientDecorator {
     let wrapped: any HTTPClient
-    private let apiKey: String
-
-    init(wrapping: any HTTPClient, apiKey: String) {
-        self.wrapped = wrapping
-        self.apiKey = apiKey
-    }
 
     func send(_ request: URLRequest) async throws -> HTTPResponse {
-        var request = request
-        if request.value(forHTTPHeaderField: "X-API-Key") == nil {
-            request.setValue(apiKey, forHTTPHeaderField: "X-API-Key")
-        }
-        return try await wrapped.send(request)
+        print("Sending \(request.httpMethod ?? "GET")")
+        let response = try await wrapped.send(request)
+        print("Received HTTP \(response.statusCode)")
+        return response
     }
 }
 ```
@@ -267,7 +261,7 @@ receives a request first:
 
 ```swift
 let client = HTTPClientBuilder()
-    .add { APIKeyDecorator(wrapping: $0, apiKey: apiKey) }
+    .add { LoggingDecorator(wrapped: $0) }
     .add { RetryDecorator(wrapping: $0) }
     .build(baseURL: URL(string: "https://api.example.com")!)
 ```
@@ -275,11 +269,11 @@ let client = HTTPClientBuilder()
 The request flow is:
 
 ```text
-BaseURLClient → RetryDecorator → APIKeyDecorator → URLSessionClient
+BaseURLClient → RetryDecorator → LoggingDecorator → URLSessionClient
 ```
 
-Here each retry passes through the API-key layer again. Change the order when a
-policy should apply once around the complete retry operation.
+Here `LoggingDecorator` logs each attempt. Add it after `RetryDecorator` to
+log the request once and only the final response.
 
 ## Opt-in retries
 
