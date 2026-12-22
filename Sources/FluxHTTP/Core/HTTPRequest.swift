@@ -75,7 +75,12 @@ public struct HTTPRequest: Sendable {
         guard var components = URLComponents(url: absolute, resolvingAgainstBaseURL: true) else {
             throw HTTPError.invalidRequest("cannot parse URL \"\(absolute.absoluteString)\"")
         }
-        components.queryItems = (components.queryItems ?? []) + queryItems
+        // Encode only new items. Decoding the existing query can turn %2B into a literal +.
+        let existingQuery = components.percentEncodedQuery
+        components.queryItems = queryItems
+        if let existingQuery, !existingQuery.isEmpty, let newQuery = components.percentEncodedQuery {
+            components.percentEncodedQuery = existingQuery + "&" + newQuery
+        }
         guard let url = components.url else {
             throw HTTPError.invalidRequest("cannot append query items to \"\(absolute.absoluteString)\"")
         }

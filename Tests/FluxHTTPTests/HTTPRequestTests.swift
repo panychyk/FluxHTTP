@@ -62,6 +62,25 @@ import Testing
         #expect(request.url?.absoluteString == "https://api.example.com/v1/habits?from=2026-07-01&limit=10")
     }
 
+    @Test func preservesExistingPercentEncodedQuery() throws {
+        let url = "https://api.example.com/search?token=a%2Bb%2fc%3D&flag"
+        let request = try HTTPRequest.get(
+            url + "#results",
+            query: [URLQueryItem(name: "q", value: "a & b")]
+        ).urlRequest()
+
+        #expect(request.url?.absoluteString == url + "&q=a%20%26%20b#results")
+    }
+
+    @Test func appendsToEmptyQueryWithoutLeadingSeparator() throws {
+        let request = try HTTPRequest.get(
+            "https://api.example.com/search?",
+            query: [URLQueryItem(name: "page", value: "2")]
+        ).urlRequest()
+
+        #expect(request.url?.absoluteString == "https://api.example.com/search?page=2")
+    }
+
     @Test func queryValuesArePercentEncoded() throws {
         let request = try HTTPRequest.get(
             "search",
