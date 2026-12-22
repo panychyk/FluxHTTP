@@ -63,13 +63,15 @@ public final class RetryDecorator: HTTPClientDecorator {
         if error is CancellationError {
             return false
         }
+        let code: URLError.Code
         if case .transport(let urlError) = error as? HTTPError {
-            return policy.retryableURLErrorCodes.contains(urlError.code)
+            code = urlError.code
+        } else if let urlError = error as? URLError {
+            code = urlError.code
+        } else {
+            return false
         }
-        if let urlError = error as? URLError {
-            return policy.retryableURLErrorCodes.contains(urlError.code)
-        }
-        return false
+        return code != .cancelled && policy.retryableURLErrorCodes.contains(code)
     }
 
     private func sleep(for delay: TimeInterval) async throws {

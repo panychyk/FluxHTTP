@@ -98,6 +98,34 @@ private func getRequest(_ url: String = "https://example.com/a") -> URLRequest {
         #expect(await mock.requestCount == 1)
     }
 
+    @Test func neverRetriesCancelledURLErrorEvenWhenListed() async throws {
+        let mock = MockHTTPClient(results: [.failure(URLError(.cancelled))])
+        let policy = RetryPolicy(delay: 0, retryableURLErrorCodes: [.cancelled])
+        let client = RetryDecorator(wrapping: mock, policy: policy)
+
+        do {
+            _ = try await client.send(getRequest())
+            Issue.record("Expected URLError.cancelled")
+        } catch let error as URLError {
+            #expect(error.code == .cancelled)
+        }
+        #expect(await mock.requestCount == 1)
+    }
+
+    @Test func neverRetriesWrappedCancellationEvenWhenListed() async throws {
+        let mock = MockHTTPClient(results: [.failure(HTTPError.transport(URLError(.cancelled)))])
+        let policy = RetryPolicy(delay: 0, retryableURLErrorCodes: [.cancelled])
+        let client = RetryDecorator(wrapping: mock, policy: policy)
+
+        do {
+            _ = try await client.send(getRequest())
+            Issue.record("Expected HTTPError.transport")
+        } catch let HTTPError.transport(error) {
+            #expect(error.code == .cancelled)
+        }
+        #expect(await mock.requestCount == 1)
+    }
+
     @Test func retriesRetryableStatusCode() async throws {
         let mock = MockHTTPClient(results: [
             .success(HTTPResponse(statusCode: 503)),
